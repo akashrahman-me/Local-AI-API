@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -12,6 +13,14 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     debug: bool = False
     api_v1_prefix: str = "/api/v1"
+
+    # ChatGPT web client (Playwright)
+    chatgpt_url: str = "https://chatgpt.com/"
+    browser_user_data_dir: Path = Path(".browser-data/chatgpt")
+    browser_channel: str = "chrome"  # installed Google Chrome; empty = Playwright's Chromium
+    browser_headless: bool = False
+    chatgpt_page_load_timeout: float = 30.0
+    chatgpt_response_timeout: float = 180.0
 
 
 @lru_cache

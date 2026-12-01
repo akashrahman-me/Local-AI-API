@@ -15,3 +15,6 @@ wheels/
 # Tooling
 .pytest_cache/
 .ruff_cache/
+
+# Playwright browser profiles (contain login cookies)
+.browser-data/
