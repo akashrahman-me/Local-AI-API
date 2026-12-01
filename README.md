@@ -1,6 +1,6 @@
 # LocalAIAPI
 
-FastAPI service with a layered layout so new features slot in without reshuffling.
+An OpenAI-compatible API in front of ChatGPT's website, for tools like the Continue VS Code extension. It drives chatgpt.com in Chrome with Playwright and captures the reply from the page's network stream. Built on FastAPI with a layered layout (see [AGENTS.md](AGENTS.md)).
 
 ## Run
 
@@ -9,16 +9,39 @@ uv sync
 uv run fastapi dev app/main.py
 ```
 
-- Docs: http://127.0.0.1:8000/docs
-- `GET /api/v1/hello` returns hello world
-- `POST /api/v1/chat` with `{"prompt": "..."}` returns `{"answer": "...", "provider": "chatgpt-web"}`
+- `GET /v1/models`, `POST /v1/chat/completions` (OpenAI-compatible, streaming supported)
+- `GET /api/v1/hello`
+- Interactive docs: http://127.0.0.1:8000/docs
 
 ```bash
-curl -X POST localhost:8000/api/v1/chat -H 'content-type: application/json' \
-  -d '{"prompt": "What is FastAPI?"}'
+curl localhost:8000/v1/chat/completions -H 'content-type: application/json' \
+  -d '{"model": "chatgpt-web", "messages": [{"role": "user", "content": "What is FastAPI?"}]}'
 ```
 
-The first chat request opens a Chrome window (a separate profile in `.browser-data/`) on chatgpt.com. That window works logged out. To use your account, log in once in that window; the login is kept for later runs. Leave the window open while the server runs.
+### Use with Continue (VS Code)
+
+Add the model from [examples/continue-config.yaml](examples/continue-config.yaml) to `~/.continue/config.yaml`:
+
+```yaml
+models:
+  - name: ChatGPT (LocalAIAPI)
+    provider: openai
+    model: chatgpt-web
+    apiBase: http://localhost:8000/v1
+    apiKey: local
+    roles: [chat, edit, apply]
+    capabilities: [tool_use]
+```
+
+Chat, Edit and **Agent** mode work. In Agent mode ChatGPT reads, creates and edits your files through Continue's tools, all in one ChatGPT chat. `capabilities: [tool_use]` is required, or Continue won't send its tools. Autocomplete isn't supported.
+
+### Sessions
+
+Each conversation gets its own ChatGPT tab. A follow-up message goes into the same ChatGPT chat, so ChatGPT keeps the real context, and different conversations run in parallel. Up to `CHATGPT_MAX_TABS` (default 5) conversations stay open. Beyond that, or after a server restart, a conversation continues in a new chat that receives the earlier messages as context.
+
+### Browser
+
+The first request opens a Chrome window with a separate profile (`.browser-data/`). Leave it open while the server runs; if you close it, it reopens on the next request. It uses chatgpt.com **logged out**, which is the only mode verified so far.
 
 ## Test & lint
 
@@ -28,27 +51,4 @@ uv run pytest -m e2e     # end-to-end against real chatgpt.com (opens Chrome)
 uv run ruff check .
 ```
 
-## Layout
-
-```
-app/
-  main.py               # create_app() factory: wires settings + routers
-  core/config.py        # Settings (env / .env via pydantic-settings)
-  api/v1/router.py      # aggregates v1 endpoint routers
-  api/v1/endpoints/     # one module per resource; thin HTTP layer
-  schemas/              # Pydantic request/response models
-  services/             # business logic, injected via Depends()
-  clients/              # LLM providers behind the LLMClient protocol (chatgpt_web = Playwright)
-tests/
-```
-
-### Adding a feature
-
-1. `schemas/<feature>.py` – request/response models
-2. `services/<feature>_service.py` – logic + a `get_<feature>_service()` provider
-3. `api/v1/endpoints/<feature>.py` – router calling the service
-4. Register it in `api/v1/router.py`
-
-Note: automating the ChatGPT website may conflict with OpenAI's terms and breaks when their UI changes. For anything beyond personal use, add an official-API client behind the same `LLMClient` interface.
-
-Later layers (e.g. `repositories/`, `db/`, `core/logging.py`) go alongside these when needed. A breaking API change goes in `api/v2/`.
+Note: automating the ChatGPT website may conflict with OpenAI's terms and breaks when their site changes. For anything beyond personal use, add an official-API client behind the same `LLMClient` interface.

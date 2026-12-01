@@ -1,0 +1,21 @@
+# Continue (VS Code) config for LocalAIAPI.
+# Copy the `models` entry into ~/.continue/config.yaml (or use this file as a whole).
+# Start the API first:  uv run fastapi dev app/main.py
+name: LocalAIAPI
+version: 1.0.0
+schema: v1
+models:
+  - name: ChatGPT (LocalAIAPI)
+    provider: openai
+    model: chatgpt-web
+    apiBase: http://localhost:8000/v1
+    apiKey: local # not checked, but Continue requires a value
+    roles:
+      - chat
+      - edit
+      - apply
+    # Continue only sends tools (Agent mode: read/create/edit files, run commands) to
+    # models it knows support them. This tells it ours does.
+    capabilities:
+      - tool_use
+    # Not suitable for `autocomplete` (each request goes through a ChatGPT chat, ~3s+).

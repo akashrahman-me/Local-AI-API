@@ -1,0 +1,14 @@
+{"version": 2, "type": "control", "detail": {"kind": "started"}}
+{"version": 2, "type": "control", "detail": {"kind": "conversation-id"}}
+{"version": 2, "type": "control", "detail": {"kind": "resume-token"}}
+{"version": 2, "type": "content", "messageId": "msg-1", "revision": 1, "mode": "replace", "markdown": "", "status": "streaming", "dil": {"kind": "dil", "status": "pending", "fallbackMarkdown": "\n\n```python\ndef\n```\n\n"}}
+{"version": 2, "type": "control", "detail": {"kind": "assistant-content-started"}}
+{"version": 2, "type": "content", "messageId": "msg-1", "revision": 2, "mode": "append", "baseRevision": 1, "markdown": "", "status": "streaming", "dil": {"kind": "dil", "status": "pending", "fallbackMarkdown": "\n\n```python\ndef add\n```\n\n"}}
+{"version": 2, "type": "content", "messageId": "msg-1", "revision": 3, "mode": "append", "baseRevision": 2, "markdown": "", "status": "streaming", "dil": {"kind": "dil", "status": "pending", "fallbackMarkdown": "\n\n```python\ndef add(a, b):\n    return a + b\n```\n\n\n\nThis function takes"}}
+{"version": 2, "type": "content", "messageId": "msg-1", "revision": 4, "mode": "append", "baseRevision": 3, "markdown": "", "status": "streaming", "dil": {"kind": "dil", "status": "pending", "fallbackMarkdown": "\n\n```python\ndef add(a, b):\n    return a + b\n```\n\n\n\nThis function takes two values, `a` and `b`, and returns their sum.\n\n- Apple\n- Banana\n- Mango"}}
+{"version": 2, "type": "content", "messageId": "msg-1", "revision": 5, "mode": "append", "baseRevision": 4, "markdown": "", "status": "complete"}
+{"version": 2, "type": "control", "detail": {"kind": "last-token-received"}}
+{"version": 2, "type": "content", "messageId": "msg-1", "revision": 6, "mode": "append", "baseRevision": 5, "markdown": "", "status": "complete"}
+{"version": 2, "type": "control", "detail": {"kind": "turn-latency"}}
+{"version": 2, "type": "control", "detail": {"kind": "terminal-received"}}
+{"version": 2, "type": "end"}

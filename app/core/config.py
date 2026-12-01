@@ -13,14 +13,23 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     debug: bool = False
     api_v1_prefix: str = "/api/v1"
+    # OpenAI-compatible API (for Continue and other OpenAI clients)
+    openai_prefix: str = "/v1"
+    openai_model_id: str = "chatgpt-web"
+
+    # Conversation sessions: OpenAI message history -> live ChatGPT chat
+    conversation_store_size: int = 1000
+    conversation_ttl_seconds: float = 6 * 3600
 
     # ChatGPT web client (Playwright)
     chatgpt_url: str = "https://chatgpt.com/"
     browser_user_data_dir: Path = Path(".browser-data/chatgpt")
     browser_channel: str = "chrome"  # installed Google Chrome; empty = Playwright's Chromium
     browser_headless: bool = False
+    chatgpt_max_tabs: int = 5  # open conversations kept alive (one tab each)
     chatgpt_page_load_timeout: float = 30.0
     chatgpt_response_timeout: float = 180.0
+    chatgpt_stream_start_timeout: float = 20.0
 
 
 @lru_cache

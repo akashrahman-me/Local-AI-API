@@ -10,6 +10,8 @@ def build_llm_client(settings: Settings) -> LLMClient:
         user_data_dir=settings.browser_user_data_dir,
         channel=settings.browser_channel,
         headless=settings.browser_headless,
+        max_tabs=settings.chatgpt_max_tabs,
         response_timeout=settings.chatgpt_response_timeout,
         page_load_timeout=settings.chatgpt_page_load_timeout,
+        stream_start_timeout=settings.chatgpt_stream_start_timeout,
     )

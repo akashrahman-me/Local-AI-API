@@ -36,7 +36,7 @@ def get_<x>_service() -> <X>Service:
     return <X>Service()
 ```
 
-Keep FastAPI out of services. If the service needs config, pass `get_settings()` in through the provider. If it needs the LLM, take an `LLMClient` in `__init__` and inject it with `Depends(get_llm_client)` from `app.core.dependencies` (see `services/chat_service.py`). Endpoints that call the LLM should be `async def`.
+Keep FastAPI out of services. If the service needs config, pass `get_settings()` in through the provider. If it needs the LLM, take an `LLMClient` in `__init__` and inject it with `Depends(get_llm_client)` from `app.core.dependencies` (see `services/completion_service.py`). Endpoints that call the LLM should be `async def`.
 
 ## 3. Endpoint: `app/api/v1/endpoints/<x>.py`
 
