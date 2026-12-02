@@ -35,6 +35,12 @@ models:
 
 Chat, Edit and **Agent** mode work. In Agent mode ChatGPT reads, creates and edits your files through Continue's tools, all in one ChatGPT chat. `capabilities: [tool_use]` is required, or Continue won't send its tools. Autocomplete isn't supported.
 
+### Use with Nanobrowser (Chrome extension)
+
+In Nanobrowser's settings, add an **OpenAI-compatible** provider with base URL `http://localhost:8000/v1`, any API key, and the model `chatgpt-web`. Then press **Test models**: it reads the model's context window and capabilities from `GET /v1/models`. Without that test, Nanobrowser assumes a 16k window for a local server, compacts its history on almost every question, and each compaction opens a new ChatGPT tab. If you added the model before this change, test it again. The advertised window is `OPENAI_CONTEXT_WINDOW` (default 128000).
+
+The agent's browser tools reach ChatGPT as text commands (like Continue's tools). The model is advertised as text-only, so Nanobrowser sends page outlines and no screenshots.
+
 ### Sessions
 
 Each conversation gets its own ChatGPT tab. A follow-up message goes into the same ChatGPT chat, so ChatGPT keeps the real context, and different conversations run in parallel. Up to `CHATGPT_MAX_TABS` (default 5) conversations stay open. Beyond that, or after a server restart, a conversation continues in a new chat that receives the earlier messages as context.

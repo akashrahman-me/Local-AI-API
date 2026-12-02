@@ -1,0 +1,300 @@
+[
+  {
+    "model": "chatgpt-web",
+    "max_tokens": 16000,
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Nanobrowser, an agent that works in the user's own Chrome."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "What is the title of this page?"
+          },
+          {
+            "type": "text",
+            "text": "<browser-state>\ntime: 2026-12-03 10:00 (UTC) · mode: ask\nactive tab: [1] «Example» «https://example.com»\n</browser-state>"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "snapshot",
+          "description": "Outline of a tab",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "tab": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "done",
+          "description": "Finish the task",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "success",
+                  "partial",
+                  "failed"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "summary"
+            ]
+          }
+        }
+      }
+    ],
+    "tool_choice": "auto",
+    "stream": true,
+    "stream_options": {
+      "include_usage": true
+    }
+  },
+  {
+    "model": "chatgpt-web",
+    "max_tokens": 16000,
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Nanobrowser, an agent that works in the user's own Chrome."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "What is the title of this page?"
+          },
+          {
+            "type": "text",
+            "text": "<browser-state>\ntime: 2026-12-03 10:00 (UTC) · mode: ask\nactive tab: [1] «Example» «https://example.com»\n</browser-state>"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": "Let me look at the page.",
+        "tool_calls": [
+          {
+            "id": "call_a1",
+            "type": "function",
+            "function": {
+              "name": "snapshot",
+              "arguments": "{\"tab\":1}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_a1",
+        "content": "<<<page-content p1>>>\nheading \"Example Domain\"\n<<<end-page-content p1>>>"
+      },
+      {
+        "role": "user",
+        "content": "<browser-state>\ntime: 2026-12-03 10:01 (UTC) · mode: ask\nactive tab: [1] «Example» «https://example.com»\n</browser-state>"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "snapshot",
+          "description": "Outline of a tab",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "tab": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "done",
+          "description": "Finish the task",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "success",
+                  "partial",
+                  "failed"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "summary"
+            ]
+          }
+        }
+      }
+    ],
+    "tool_choice": "auto",
+    "stream": true,
+    "stream_options": {
+      "include_usage": true
+    }
+  },
+  {
+    "model": "chatgpt-web",
+    "max_tokens": 16000,
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are Nanobrowser, an agent that works in the user's own Chrome."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "What is the title of this page?"
+          },
+          {
+            "type": "text",
+            "text": "<browser-state>\ntime: 2026-12-03 10:00 (UTC) · mode: ask\nactive tab: [1] «Example» «https://example.com»\n</browser-state>"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": "Let me look at the page.",
+        "tool_calls": [
+          {
+            "id": "call_a1",
+            "type": "function",
+            "function": {
+              "name": "snapshot",
+              "arguments": "{\"tab\":1}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_a1",
+        "content": "<<<page-content p1>>>\nheading \"Example Domain\"\n<<<end-page-content p1>>>"
+      },
+      {
+        "role": "user",
+        "content": "<browser-state>\ntime: 2026-12-03 10:01 (UTC) · mode: ask\nactive tab: [1] «Example» «https://example.com»\n</browser-state>"
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_a2",
+            "type": "function",
+            "function": {
+              "name": "done",
+              "arguments": "{\"outcome\":\"success\",\"summary\":\"The title is Example Domain.\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_a2",
+        "content": "done"
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "How many links does it have?"
+          },
+          {
+            "type": "text",
+            "text": "[Nanobrowser note: this run continues the conversation.]"
+          },
+          {
+            "type": "text",
+            "text": "<browser-state>\ntime: 2026-12-03 10:02 (UTC) · mode: ask\nactive tab: [1] «Example» «https://example.com»\n</browser-state>"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "snapshot",
+          "description": "Outline of a tab",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "tab": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "done",
+          "description": "Finish the task",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "success",
+                  "partial",
+                  "failed"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "summary"
+            ]
+          }
+        }
+      }
+    ],
+    "tool_choice": "auto",
+    "stream": true,
+    "stream_options": {
+      "include_usage": true
+    }
+  }
+]

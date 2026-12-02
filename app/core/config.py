@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # OpenAI-compatible API (for Continue and other OpenAI clients)
     openai_prefix: str = "/v1"
     openai_model_id: str = "chatgpt-web"
+    # Context window advertised in GET /models. Agents such as Nanobrowser size their history
+    # by it, and assume a small window for an unknown local model.
+    openai_context_window: int = 128_000
 
     # Conversation sessions: OpenAI message history -> live ChatGPT chat
     conversation_store_size: int = 1000

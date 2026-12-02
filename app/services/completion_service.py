@@ -30,7 +30,9 @@ from app.services.tool_calls import (
     ParsedToolCalls,
     ToolCallSplitter,
     assistant_text,
+    call_named_prompt,
     correction_prompt,
+    named_command,
     parse_tool_calls,
     tool_instructions,
 )
@@ -74,7 +76,7 @@ class ChatCompletionService:
         calls: list[ToolCall] = []
         if splitter is not None:
             before = splitter.feed(text)
-            parsed = await self._corrected(reply, splitter.finish())
+            parsed = await self._corrected(reply, splitter.finish(), text)
             text, calls = before + parsed.text, parsed.calls
         content = text.strip()
         self._remember(reply, content, calls)
@@ -113,9 +115,11 @@ class ChatCompletionService:
         if conversation is not None:
             try:
                 follow_up = build_follow_up(new, with_tools=bool(tools))
+                logger.info("Continuing chat %s with %d new message(s)", conversation.ref, len(new))
                 return await self._begin(follow_up, conversation, history, tool_names)
             except ConversationNotFoundError:
                 logger.info("Conversation's chat is gone; starting a new one with the history")
+        logger.info("Starting a new chat (%d messages of history)", len(turns))
         return await self._begin(prompt, Conversation(), history, tool_names)
 
     async def _begin(
@@ -129,16 +133,26 @@ class ChatCompletionService:
             raise
         return _Reply(first, deltas, conversation, history, tool_names)
 
-    async def _corrected(self, reply: _Reply, parsed: ParsedToolCalls) -> ParsedToolCalls:
-        """If some tool_call blocks were invalid, ask the model once to resend them.
+    async def _corrected(
+        self, reply: _Reply, parsed: ParsedToolCalls, full_text: str
+    ) -> ParsedToolCalls:
+        """Ask the model once, in the same chat, to fix a reply's tool calls.
 
-        Runs in the same chat. On success the invalid blocks are replaced by the corrected
-        calls. Otherwise they stay visible as text.
+        - Invalid tool_call blocks: resend them. On success they are replaced by the
+          corrected calls; otherwise they stay visible as text.
+        - No block at all, but the last line names a command (`done`): send its block.
+          On success the call is added; the reply text is kept as it is.
         """
-        if not parsed.invalid or reply.conversation.ref is None:
+        if reply.conversation.ref is None:
             return parsed
-        logger.info("Asking the model to resend %d invalid tool call(s)", len(parsed.invalid))
-        prompt = correction_prompt(parsed.invalid)
+        if parsed.invalid:
+            logger.info("Asking the model to resend %d invalid tool call(s)", len(parsed.invalid))
+            prompt = correction_prompt(parsed.invalid)
+        elif not parsed.calls and (name := named_command(full_text, reply.tool_names)):
+            logger.info("Reply named `%s` without calling it; asking for its tool call", name)
+            prompt = call_named_prompt(name)
+        else:
+            return parsed
         try:
             retry = "".join([d async for d in self._client.stream(prompt, reply.conversation)])
         except AppError as exc:
@@ -146,7 +160,7 @@ class ChatCompletionService:
             return parsed
         fixed = parse_tool_calls(retry, reply.tool_names)
         if not fixed.calls or fixed.invalid:
-            logger.warning("Model did not resend valid tool calls")
+            logger.warning("Model did not send valid tool calls when asked")
             return parsed
         return ParsedToolCalls(text=parsed.without_invalid(), calls=parsed.calls + fixed.calls)
 
@@ -189,7 +203,7 @@ class ChatCompletionService:
 
             calls: list[ToolCall] = []
             if splitter is not None:
-                parsed = await self._corrected(reply, splitter.finish())
+                parsed = await self._corrected(reply, splitter.finish(), "".join(parts))
                 calls = parsed.calls
                 if parsed.text:
                     parts.append(parsed.text)

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from playwright.async_api import BrowserContext, Page, Playwright, async_playwright
+from playwright.async_api import BrowserContext, Locator, Page, Playwright, async_playwright
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
@@ -26,6 +26,10 @@ logger = logging.getLogger(__name__)
 
 _HOOK_JS = (Path(__file__).parent / "capture_hook.js").read_text()
 _BINDING = "__localaiCapture"
+# An accepted Enter clears the composer within ~0.1s (measured). If our text is still there
+# after this long and no reply started, the keypress was lost, and pressing again is safe.
+_RESEND_AFTER = 2.0
+_MAX_SENDS = 3
 
 
 @dataclass
@@ -208,13 +212,13 @@ class ChatGPTWebClient:
             tab.loaded = True
         composer = tab.page.locator(sel.COMPOSER).first
         await composer.wait_for(state="visible", timeout=load_ms)
+        # The page may still be finishing the previous reply after its stream ended.
+        await tab.page.locator(sel.STOP_BUTTON).wait_for(state="hidden", timeout=load_ms)
 
         tab.events = asyncio.Queue()
         deadline = time.monotonic() + self._response_timeout
         await composer.fill(prompt)
-        await composer.press("Enter")
-
-        start = await self._wait_for_stream_start(tab.events, deadline)
+        start = await self._submit(tab.events, composer, prompt, deadline)
         emitted = False
         async for delta in self._read_stream(tab.events, start, deadline):
             emitted = True
@@ -222,25 +226,61 @@ class ChatGPTWebClient:
         if not emitted:
             raise LLMClientError("ChatGPT's reply stream contained no text")
 
-    async def _wait_for_stream_start(
-        self, events: asyncio.Queue[dict[str, Any]], deadline: float
+    async def _submit(
+        self, events: asyncio.Queue[dict[str, Any]], composer: Locator, prompt: str, deadline: float
     ) -> dict[str, Any]:
+        """Press Enter and wait for the reply stream to start.
+
+        Enter is sometimes not taken (the page is busy or not ready yet). A sent message clears
+        the composer at once, so Enter is pressed again only while the composer still holds
+        text: a message is never sent twice.
+        """
         start_deadline = min(deadline, time.monotonic() + self._stream_start_timeout)
-        while (remaining := start_deadline - time.monotonic()) > 0:
+        sends = 0
+        while True:
+            if sends < _MAX_SENDS:
+                if sends and not (await composer.input_value()).strip():
+                    sends = _MAX_SENDS  # it was taken; just wait for the stream
+                else:
+                    if sends:
+                        logger.warning("Enter did not send the message; pressing it again")
+                    await composer.press("Enter")
+                    sends += 1
+            wait_until = start_deadline
+            if sends < _MAX_SENDS:
+                wait_until = min(start_deadline, time.monotonic() + _RESEND_AFTER)
+            start = await self._wait_for_stream_start(events, wait_until)
+            if start is not None:
+                status = start.get("status", 200)
+                if status >= 400:
+                    raise LLMUnavailableError(
+                        f"ChatGPT rejected the message (HTTP {status}). A message of "
+                        f"{len(prompt)} characters may be too long for chatgpt.com "
+                        "(it refuses roughly 150,000 or more)."
+                        if status in (400, 413)
+                        else f"ChatGPT rejected the message (HTTP {status})"
+                    )
+                return start
+            if time.monotonic() >= start_deadline:
+                raise LLMUnavailableError(
+                    f"ChatGPT did not start replying within {self._stream_start_timeout:.0f}s. "
+                    "The page may need attention in the browser window, or its network API "
+                    "changed (see selectors.STREAM_URL_PATTERN)."
+                )
+
+    @staticmethod
+    async def _wait_for_stream_start(
+        events: asyncio.Queue[dict[str, Any]], until: float
+    ) -> dict[str, Any] | None:
+        """The reply stream's start event, or None if it hasn't come by `until`."""
+        while (remaining := until - time.monotonic()) > 0:
             try:
                 event = await asyncio.wait_for(events.get(), timeout=remaining)
             except TimeoutError:
                 break
             if event.get("kind") == "start":
-                status = event.get("status", 200)
-                if status >= 400:
-                    raise LLMUnavailableError(f"ChatGPT rejected the message (HTTP {status})")
                 return event
-        raise LLMUnavailableError(
-            f"ChatGPT did not start replying within {self._stream_start_timeout:.0f}s. "
-            "The page may need attention in the browser window, or its network API changed "
-            "(see selectors.STREAM_URL_PATTERN)."
-        )
+        return None
 
     async def _read_stream(
         self, events: asyncio.Queue[dict[str, Any]], start: dict[str, Any], deadline: float

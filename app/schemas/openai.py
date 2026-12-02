@@ -159,6 +159,12 @@ class ModelCard(BaseModel):
     object: Literal["model"] = "model"
     created: int = 0
     owned_by: str = "localaiapi"
+    # Capability fields that OpenAI-compatible servers add (OpenRouter, DeepSeek, ...). Clients
+    # such as Nanobrowser read them instead of guessing: the window sizes their history,
+    # text-only means no screenshots are sent, and no reasoning means no reasoning_effort.
+    context_length: int
+    input_modalities: list[str] = ["text"]
+    supports_reasoning: bool = False
 
 
 class ModelList(BaseModel):

@@ -20,6 +20,14 @@ def test_models(sdk):
     assert [m.id for m in sdk.models.list().data] == ["chatgpt-web"]
 
 
+def test_model_card_states_capabilities(client):
+    """Nanobrowser reads these; without them it assumes a 16k window for a local server."""
+    (card,) = client.get("/v1/models").json()["data"]
+    assert card["context_length"] == 128_000
+    assert card["input_modalities"] == ["text"]
+    assert card["supports_reasoning"] is False
+
+
 def test_completion_non_stream(sdk, fake_llm):
     result = sdk.chat.completions.create(
         model="chatgpt-web",
@@ -242,7 +250,7 @@ def test_tool_call_is_returned_as_openai_tool_calls(sdk, fake_llm, stream):
     assert calls[0].function.name == "read_file"
     assert json.loads(calls[0].function.arguments) == {"filepath": "index.html"}
     prompt = fake_llm.prompts[0]
-    assert "# Working with the user's files" in prompt and "### read_file" in prompt
+    assert "# Commands you can run" in prompt and "### read_file" in prompt
     assert prompt.endswith("implement a login page in index.html")
 
 
@@ -270,7 +278,7 @@ def test_agent_loop_continues_same_chat_with_tool_results(sdk, fake_llm):
     assert ref == "chat-1"  # same ChatGPT chat
     assert "`read_file` returned:\n<html><body></body></html>" in prompt
     assert "Reminder" in prompt
-    assert "# Working with" not in prompt  # already taught in this chat
+    assert "# Commands you can run" not in prompt  # already taught in this chat
 
 
 def test_changed_tools_start_a_new_chat(sdk, fake_llm):
@@ -290,7 +298,7 @@ def test_tool_choice_none_disables_tools(sdk, fake_llm):
         model="m", messages=[{"role": "user", "content": "x"}], tools=TOOLS, tool_choice="none"
     ).choices[0]
     assert choice.finish_reason == "stop" and choice.message.tool_calls is None
-    assert "# Working with" not in fake_llm.prompts[0]
+    assert "# Commands you can run" not in fake_llm.prompts[0]
 
 
 # Missing comma: not repairable, so the model is asked to resend it.
@@ -328,3 +336,59 @@ def test_uncorrectable_tool_call_stays_visible(sdk, fake_llm):
     ).choices[0]
     assert choice.finish_reason == "stop" and choice.message.tool_calls is None
     assert "```tool_call" in choice.message.content
+
+
+DONE_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "done",
+        "description": "Finish the task",
+        "parameters": {"type": "object", "properties": {"summary": {"type": "string"}}},
+    },
+}
+DONE_CALL = '```tool_call\n{"name": "done", "arguments": {"summary": "Hi"}}\n```'
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_command_named_as_text_is_asked_for_in_same_chat(sdk, fake_llm, stream):
+    # Told to "finish with done", ChatGPT tends to end with the bare word instead of a block.
+    fake_llm.replies = [["Hi there!\n\n", "done"], [DONE_CALL]]
+    messages = [{"role": "user", "content": "say hi, then finish with done"}]
+    if stream:
+        chunks = list(
+            sdk.chat.completions.create(
+                model="m", messages=messages, tools=[DONE_TOOL], stream=True
+            )
+        )
+        content = "".join(c.choices[0].delta.content or "" for c in chunks if c.choices)
+        calls = [tc for c in chunks if c.choices for tc in (c.choices[0].delta.tool_calls or [])]
+        finish = [c.choices[0].finish_reason for c in chunks if c.choices][-1]
+    else:
+        choice = sdk.chat.completions.create(model="m", messages=messages, tools=[DONE_TOOL])
+        content, calls = choice.choices[0].message.content, choice.choices[0].message.tool_calls
+        finish = choice.choices[0].finish_reason
+
+    assert finish == "tool_calls"
+    assert [(c.function.name, json.loads(c.function.arguments)) for c in calls] == [
+        ("done", {"summary": "Hi"})
+    ]
+    assert content.startswith("Hi there!")
+    prompt, ref = fake_llm.calls[1]
+    assert ref == "chat-1" and "You wrote `done` as plain text" in prompt
+
+
+def test_command_named_as_text_stays_text_if_model_does_not_call_it(sdk, fake_llm):
+    fake_llm.replies = [["All finished.\n**done**"], ["ok"]]
+    choice = sdk.chat.completions.create(
+        model="m", messages=[{"role": "user", "content": "x"}], tools=[DONE_TOOL]
+    ).choices[0]
+    assert choice.finish_reason == "stop" and choice.message.tool_calls is None
+    assert choice.message.content == "All finished.\n**done**"
+
+
+def test_tool_name_inside_a_sentence_is_not_a_call(sdk, fake_llm):
+    fake_llm.chunks = ["I am done with the task."]
+    choice = sdk.chat.completions.create(
+        model="m", messages=[{"role": "user", "content": "x"}], tools=[DONE_TOOL]
+    ).choices[0]
+    assert choice.finish_reason == "stop" and len(fake_llm.calls) == 1

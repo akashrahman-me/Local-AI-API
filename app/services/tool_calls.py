@@ -28,27 +28,31 @@ _BLOCK = re.compile(
 )
 
 FOLLOW_UP_REMINDER = (
-    "(Reminder: to act on the project, write ```tool_call blocks as instructed; the editor "
-    "runs them. Reply without them only when no command is needed.)"
+    "(Reminder: to run a command, write its ```tool_call block as instructed; the app runs it. "
+    "Reply without one only when no command is needed.)"
 )
 
 
 def tool_instructions(tools: list[Tool], tool_choice: str | dict[str, Any] | None) -> str:
     """The prompt section that teaches the model the tools and the call format.
 
-    Framed as plain-text commands run by the editor: told about "tools", ChatGPT assumes
-    its own built-in tools are meant and refuses because they aren't connected.
+    Framed as plain-text commands run by the app (an editor, a browser extension, ...): told
+    about "tools", ChatGPT assumes its own built-in tools are meant and refuses because they
+    aren't connected. Instructions that say to use a command (Nanobrowser's "finish with
+    done") must be tied to the block format, or ChatGPT writes the command's name as text.
     """
     listing = "\n\n".join(_describe(tool) for tool in tools)
     lines = [
-        "# Working with the user's files",
+        "# Commands you can run",
         "",
-        "You are talking to a code editor extension that acts on the user's project for you. "
-        "You can't see the files yourself, but the editor runs commands that you write as "
-        "plain text: when your reply contains a fenced code block with the language "
-        "`tool_call`, the editor executes it and sends you the result in the next message. "
-        "No special access is needed. Just write the block. Never ask the user to paste "
-        "file contents or say you can't access the project; use a command instead.",
+        "You are talking to an app (such as a code editor or a browser extension) that acts "
+        "for the user. You can't see or change things yourself, but the app runs commands that "
+        "you write as plain text: when your reply contains a fenced code block with the "
+        "language `tool_call`, the app executes it and sends you the result in the next "
+        "message. No special access is needed. Just write the block. Whenever these "
+        "instructions tell you to use, call or finish with one of the commands below, do it by "
+        "writing its tool_call block. Never ask the user to do it for you or say you can't "
+        "access it; use a command instead.",
         "",
         f"For example, to call `{tools[0].function.name}`, reply with:",
         "",
@@ -60,6 +64,7 @@ def tool_instructions(tools: list[Tool], tool_choice: str | dict[str, Any] | Non
         "- Write several blocks to run several commands at once.",
         '- "arguments" must follow the command\'s parameter schema below.',
         "- After your tool_call block(s), stop. The results arrive in the next message.",
+        "- Only tool_call blocks are run. Writing a command's name in plain text does nothing.",
         "- When no command is needed (or the task is done), answer normally without "
         "tool_call blocks.",
     ]
@@ -107,10 +112,31 @@ def correction_prompt(invalid: list[InvalidBlock]) -> str:
     """Asks the model to resend tool_call blocks that couldn't be parsed."""
     problems = "\n".join(f"- {block.error}" for block in invalid)
     return (
-        "The editor could not run your last tool_call block(s):\n"
+        "The app could not run your last tool_call block(s):\n"
         f"{problems}\n\n"
         "Resend only the corrected ```tool_call block(s), with complete and valid JSON on one "
         "line (escape quotes and newlines inside strings, close every brace). No other text."
+    )
+
+
+def named_command(text: str, tool_names: set[str]) -> str | None:
+    """The command a reply names on its last line instead of calling it, if any.
+
+    Told to "finish with done", ChatGPT often ends its reply with the bare word `done`
+    (seen live with Nanobrowser). Only a whole last line equal to a command's name counts.
+    """
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    name = lines[-1].strip().strip("`*_.:!").strip()
+    return name if name in tool_names else None
+
+
+def call_named_prompt(name: str) -> str:
+    """Asks the model to send the block for a command it only named."""
+    return (
+        f"You wrote `{name}` as plain text, but the app only runs ```tool_call blocks. "
+        f"Send the ```tool_call block for `{name}` now, with its arguments. No other text."
     )
 
 

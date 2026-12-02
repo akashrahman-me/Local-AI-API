@@ -10,4 +10,6 @@ router = APIRouter(prefix="/models", tags=["openai"])
 
 @router.get("", response_model=ModelList)
 def list_models(settings: Annotated[Settings, Depends(get_settings)]) -> ModelList:
-    return ModelList(data=[ModelCard(id=settings.openai_model_id)])
+    return ModelList(
+        data=[ModelCard(id=settings.openai_model_id, context_length=settings.openai_context_window)]
+    )
