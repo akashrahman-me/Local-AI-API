@@ -14,4 +14,5 @@ def build_llm_client(settings: Settings) -> LLMClient:
         response_timeout=settings.chatgpt_response_timeout,
         page_load_timeout=settings.chatgpt_page_load_timeout,
         stream_start_timeout=settings.chatgpt_stream_start_timeout,
+        random_user_agent=settings.browser_random_user_agent,
     )

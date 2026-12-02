@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     browser_user_data_dir: Path = Path(".browser-data/chatgpt")
     browser_channel: str = "chrome"  # installed Google Chrome; empty = Playwright's Chromium
     browser_headless: bool = False
+    # New random Chrome user-agent on every browser launch (default: Chrome's own).
+    browser_random_user_agent: bool = False
     chatgpt_max_tabs: int = 5  # open conversations kept alive (one tab each)
     chatgpt_page_load_timeout: float = 30.0
     chatgpt_response_timeout: float = 180.0

@@ -15,6 +15,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 from app.clients.base import Conversation
 from app.clients.chatgpt_web import selectors as sel
 from app.clients.chatgpt_web.stream_parser import ConversationStreamParser
+from app.clients.user_agent import UserAgentRotator
 from app.core.exceptions import (
     ConversationNotFoundError,
     LLMClientError,
@@ -68,6 +69,7 @@ class ChatGPTWebClient:
         response_timeout: float,
         page_load_timeout: float,
         stream_start_timeout: float,
+        random_user_agent: bool = False,
     ) -> None:
         self._url = url
         self._user_data_dir = user_data_dir
@@ -77,6 +79,7 @@ class ChatGPTWebClient:
         self._response_timeout = response_timeout
         self._page_load_timeout = page_load_timeout
         self._stream_start_timeout = stream_start_timeout
+        self._user_agents = UserAgentRotator() if random_user_agent else None
 
         self._browser_lock = asyncio.Lock()  # guards launch, tab creation and eviction
         self._playwright: Playwright | None = None
@@ -157,12 +160,14 @@ class ChatGPTWebClient:
             return self._context
         try:
             self._user_data_dir.mkdir(parents=True, exist_ok=True)
+            user_agent = self._user_agents.next() if self._user_agents else None
             self._playwright = await async_playwright().start()
             context = await self._playwright.chromium.launch_persistent_context(
                 str(self._user_data_dir),
                 channel=self._channel,
                 headless=self._headless,
                 viewport={"width": 1280, "height": 800},
+                user_agent=user_agent,
             )
             await context.expose_binding(_BINDING, self._on_capture_event)
             pattern = json.dumps(sel.STREAM_URL_PATTERN)
@@ -172,7 +177,11 @@ class ChatGPTWebClient:
             await self._shutdown()
             raise LLMUnavailableError(f"Could not launch browser: {exc.message}") from exc
         self._context = context
-        logger.info("Launched browser (profile %s)", self._user_data_dir)
+        logger.info(
+            "Launched browser (profile %s, user-agent %s)",
+            self._user_data_dir,
+            user_agent or "default",
+        )
         return context
 
     def _on_context_closed(self, context: BrowserContext) -> None:
